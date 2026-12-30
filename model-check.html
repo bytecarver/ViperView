@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Model check</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/Widgets/widgets.css">
+  <script>window.CESIUM_BASE_URL = "https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/";</script>
+  <script src="https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/Cesium.js"></script>
+  <style>
+    html, body, #c { margin: 0; height: 100%; background: #000; }
+    #info { position: absolute; top: 8px; left: 8px; z-index: 2; background: rgba(18,22,28,.88); color: #e6e9ee;
+      font: 13px system-ui, sans-serif; padding: 8px 12px; border-radius: 8px; max-width: 520px; }
+  </style>
+</head>
+<body>
+  <div id="c"></div>
+  <div id="info">Every model should point its nose <b>north (up the screen, along the yellow arrow)</b>, wings level.
+    The white bar under each model is 20 m long for aircraft (F-16 ≈ 15 m, KC-10 ≈ 55 m), 10 m for ground vehicles
+    (T-55 ≈ 9 m with gun) and 5 m for weapons (AIM-9 ≈ 3 m). Use ?kind=ground or ?kind=weapon.
+    Fix wrong ones with heading / pitch / roll / scale in models/models.json, then reload.</div>
+  <script>
+  (async function () {
+    const C = Cesium;
+    const viewer = new C.Viewer("c", {
+      baseLayer: C.ImageryLayer.fromProviderAsync(C.ArcGisMapServerImageryProvider.fromUrl(
+        "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer")),
+      baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false, navigationHelpButton: false,
+      animation: false, timeline: false, infoBox: false, selectionIndicator: false,
+    });
+    const cfg = await fetch("models/models.json").then((r) => r.json());
+    // ?kind=air (default) | ground | weapon. Spacing and the reference bar shrink with the kind.
+    const kind = new URLSearchParams(location.search).get("kind") || "air";
+    const K = { air: { space: 80, bar: 20 }, ground: { space: 20, bar: 10 }, weapon: { space: 8, bar: 5 } }[kind] || { space: 80, bar: 20 };
+    const models = (cfg.models || []).filter((m) => m.kinds && m.kinds.includes(kind));
+    if (kind === "air") models.push({ file: "Cesium_Air.glb", scale: 1 });
+    const lat0 = 37.0, lon0 = 127.0, alt = kind === "ground" ? 3 : 300;
+    const M_LON = 111320 * Math.cos(C.Math.toRadians(lat0)), M_LAT = 110574;
+    const spacing = K.space / M_LON, halfBar = K.bar / 2 / M_LON, s = K.space / 80; // s scales the old 80 m layout
+    let i = 0;
+    for (const m of models) {
+      const uri = "models/" + m.file.split("/").map(encodeURIComponent).join("/");
+      const ok = await fetch(uri, { method: "HEAD" }).then((r) => r.ok).catch(() => false);
+      if (!ok) continue;
+      const lon = lon0 + i * spacing;
+      const pos = C.Cartesian3.fromDegrees(lon, lat0, alt);
+      // Same convention as app.js: compass heading 0 (north) -> Cesium heading -90 deg for a +X-forward model.
+      let q = C.Transforms.headingPitchRollQuaternion(pos, new C.HeadingPitchRoll(C.Math.toRadians(-90), 0, 0));
+      const h = +m.heading || 0, p = +m.pitch || 0, r = +m.roll || 0;
+      if (h || p || r) q = C.Quaternion.multiply(q, C.Quaternion.fromHeadingPitchRoll(
+        new C.HeadingPitchRoll(C.Math.toRadians(h), C.Math.toRadians(p), C.Math.toRadians(r))), new C.Quaternion());
+      // ?gear=up hides the gear-down parts (and shows gear-up parts); default shows the model as exported.
+      const gear = new URLSearchParams(location.search).get("gear");
+      let nodeTransformations;
+      if (gear) {
+        const show = new C.Cartesian3(1, 1, 1), hide = new C.Cartesian3(1e-4, 1e-4, 1e-4);
+        nodeTransformations = {};
+        for (const n of m.gearDownNodes || []) nodeTransformations[n] = new C.NodeTransformationProperty({ scale: gear === "up" ? hide : show });
+        for (const n of m.gearUpNodes || []) nodeTransformations[n] = new C.NodeTransformationProperty({ scale: gear === "up" ? show : hide });
+      }
+      viewer.entities.add({
+        position: pos, orientation: q,
+        model: { uri, scale: +m.scale || 1, minimumPixelSize: 0, nodeTransformations },
+        label: { text: m.file, font: "13px sans-serif", pixelOffset: new C.Cartesian2(0, -60), scaleByDistance: new C.NearFarScalar(20, 1, 2000, 0.6),
+          fillColor: C.Color.WHITE, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE },
+      });
+      // 20 m reference bar (east-west) under the model, and a north arrow beside it.
+      viewer.entities.add({ polyline: { positions: C.Cartesian3.fromDegreesArrayHeights([
+        lon - halfBar, lat0 - 0.0002 * s, alt - 8 * s, lon + halfBar, lat0 - 0.0002 * s, alt - 8 * s]), width: 4, material: C.Color.WHITE } });
+      viewer.entities.add({ polyline: { positions: C.Cartesian3.fromDegreesArrayHeights([
+        lon + 0.0003 * s, lat0 - 0.0002 * s, alt, lon + 0.0003 * s, lat0 + 0.0002 * s, alt]), width: 10,
+        material: new C.PolylineArrowMaterialProperty(C.Color.YELLOW) } });
+      i++;
+    }
+    const mid = lon0 + (i - 1) * spacing / 2;
+    const qp = new URLSearchParams(location.search);
+    const view = qp.get("view") || "top";
+    if (qp.has("top")) { // ?top=<index>&dist=<m>: straight down onto one model
+      const k = +qp.get("top"), d = +(qp.get("dist") || K.space * 0.6);
+      viewer.camera.setView({
+        destination: C.Cartesian3.fromDegrees(lon0 + k * spacing, lat0, alt + d),
+        orientation: { heading: 0, pitch: C.Math.toRadians(-90), roll: 0 },
+      });
+    } else if (qp.has("focus")) { // ?focus=<index>&dist=<m>: close side view of one model, from the west, slightly below
+      const k = +qp.get("focus"), d = +(qp.get("dist") || 35);
+      const lon = lon0 + k * spacing;
+      const dLon = d / (111320 * Math.cos(C.Math.toRadians(lat0)));
+      viewer.camera.setView({
+        destination: C.Cartesian3.fromDegrees(lon - dLon, lat0 - dLon * 0.3, alt - d * 0.15),
+        orientation: { heading: C.Math.toRadians(75), pitch: C.Math.toRadians(8), roll: 0 },
+      });
+    } else if (view === "side") { // from the south, slightly below: shows the undersides and the gear
+      viewer.camera.setView({
+        destination: C.Cartesian3.fromDegrees(mid + 0.0001, lat0 - 0.0062, alt - 25),
+        orientation: { heading: 0, pitch: C.Math.toRadians(4), roll: 0 },
+      });
+    } else {
+      viewer.camera.setView({
+        destination: C.Cartesian3.fromDegrees(mid, lat0, alt + (60 + i * 70) * s),
+        orientation: { heading: 0, pitch: C.Math.toRadians(-90), roll: 0 },
+      });
+    }
+    window.modelCheckReady = true;
+  })();
+  </script>
+</body>
+</html>

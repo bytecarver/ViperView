@@ -1,0 +1,34 @@
+{
+  "_help": [
+    "Where stores hang on an aircraft model, for drawing the loadout from the BMS debrief.",
+    "match: regular expression tested against the aircraft Name (first match wins); it must use the model given in 'model'.",
+    "radius: bounding-sphere radius of the drawn model in metres as Cesium computes it (model.boundingSphere.radius at true size), used to follow Cesium's",
+    "  enlargement of distant models so the stores stay on the wings.",
+    "stations: body-frame metres from the model origin: fwd (to the nose), left (to the left wing tip), up.",
+    "  up is the pylon attach point (underside of wing or fuselage); the store hangs 'gap' metres below it,",
+    "  minus its own radius. center: true means the point is the store's centre (wingtip rails).",
+    "order: stations in the order BMS lists one-store-per-station loadouts (Instant Action).",
+    "Positions were measured from f16.glb (tools: wing probe); the store layout rules live in app.js."
+  ],
+  "aircraft": [
+    {
+      "match": "F-16",
+      "model": "f16.glb",
+      "radius": 8.89,
+      "order": ["1", "2", "3", "4", "5", "6", "7", "8", "9"],
+      "stations": {
+        "1":  {"fwd": 0.20, "left":  4.62, "up":  0.04, "center": true},
+        "2":  {"fwd": 0.35, "left":  3.99, "up": -0.30, "gap": 0.10},
+        "3":  {"fwd": 0.55, "left":  3.05, "up": -0.29, "gap": 0.28},
+        "4":  {"fwd": 0.75, "left":  1.96, "up":  0.00, "gap": 0.30},
+        "5":  {"fwd": 0.60, "left":  0.00, "up": -0.87, "gap": 0.15},
+        "6":  {"fwd": 0.75, "left": -1.96, "up":  0.00, "gap": 0.30},
+        "7":  {"fwd": 0.55, "left": -3.05, "up": -0.29, "gap": 0.28},
+        "8":  {"fwd": 0.35, "left": -3.99, "up": -0.30, "gap": 0.10},
+        "9":  {"fwd": 0.20, "left": -4.62, "up":  0.04, "center": true},
+        "5L": {"fwd": 3.60, "left":  0.62, "up": -0.64, "gap": 0.06},
+        "5R": {"fwd": 3.60, "left": -0.62, "up": -0.64, "gap": 0.06}
+      }
+    }
+  ]
+}

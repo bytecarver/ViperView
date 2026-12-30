@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BMS replay</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/Widgets/widgets.css">
+  <link rel="stylesheet" href="style.css">
+  <script>window.CESIUM_BASE_URL = "https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/";</script>
+  <script src="https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/Cesium.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="acmi-parser.js"></script>
+</head>
+<body>
+  <div id="cesium"></div>
+
+  <aside id="panel">
+    <header>
+      <strong>BMS replay</strong>
+      <span id="file-title" class="muted"></span>
+      <button id="btn-open" title="Open a recording (O)">Open</button>
+    </header>
+    <div id="canvas-noise" class="notice hidden">
+      Labels show black dots because the browser adds noise to canvas drawing (Brave Shields
+      fingerprinting protection). Click the Brave lion icon in the address bar and turn Shields off for
+      this site (127.0.0.1); other sites are not affected.
+    </div>
+
+    <section>
+      <label>Focus <span class="muted">([ / ])</span></label>
+      <select id="sel-focus"></select>
+      <label>Target <span class="muted">(Target cam)</span></label>
+      <select id="sel-target"><option value="">Auto: radar lock / nearest aircraft</option></select>
+    </section>
+
+    <section>
+      <label>Camera</label>
+      <div id="cams" class="btn-grid">
+        <button data-cam="chase">1 Chase</button>
+        <button data-cam="orbit">2 Orbit</button>
+        <button data-cam="cockpit">3 Cockpit</button>
+        <button data-cam="target">4 Target</button>
+        <button data-cam="flyby">5 Fly-by</button>
+        <button data-cam="top">6 Top</button>
+        <button data-cam="free">7 Free</button>
+      </div>
+      <p class="hint" id="cam-hint"></p>
+    </section>
+
+    <section>
+      <label>Speed</label>
+      <div class="btn-grid speeds">
+        <button data-speed="0.25">¼×</button>
+        <button data-speed="0.5">½×</button>
+        <button data-speed="1">1×</button>
+        <button data-speed="2">2×</button>
+        <button data-speed="4">4×</button>
+        <button data-speed="8">8×</button>
+      </div>
+    </section>
+
+    <section id="telemetry">
+      <label>Telemetry</label>
+      <table>
+        <tr><td>Object</td><td id="tm-name">–</td></tr>
+        <tr><td>Altitude</td><td id="tm-alt">–</td></tr>
+        <tr><td>IAS / Mach</td><td id="tm-spd">–</td></tr>
+        <tr><td>Heading</td><td id="tm-hdg">–</td></tr>
+        <tr><td>G / AoA</td><td id="tm-g">–</td></tr>
+        <tr><td>Fuel</td><td id="tm-fuel">–</td></tr>
+        <tr><td>Locked</td><td id="tm-lock">–</td></tr>
+      </table>
+    </section>
+
+    <section>
+      <label>Display</label>
+      <label class="check"><input type="checkbox" id="opt-labels" checked> Aircraft labels</label>
+      <label class="check"><input type="checkbox" id="opt-ground-labels"> Ground labels</label>
+      <label class="check"><input type="checkbox" id="opt-trails" checked> Trails</label>
+      <label class="check"><input type="checkbox" id="opt-static" checked> Static objects</label>
+      <label class="check"><input type="checkbox" id="opt-outlines"> Coalition outlines</label>
+      <label>Model size <span class="muted" id="scale-val"></span></label>
+      <input type="range" id="opt-scale" min="0" max="96" step="4" value="40">
+    </section>
+
+    <section id="loadout-section">
+      <label>Loadout <span class="muted">(from the BMS debrief)</span></label>
+      <div id="loadout"><p class="muted">Open a recording.</p></div>
+    </section>
+
+    <section id="events-section">
+      <label>Events <span class="muted" id="ev-count"></span></label>
+      <ul id="events"></ul>
+    </section>
+
+    <section>
+      <label>Model credits</label>
+      <ul id="credits"></ul>
+    </section>
+
+    <footer>
+      <button id="btn-settings">Terrain settings</button>
+    </footer>
+  </aside>
+
+  <div id="loader" class="overlay">
+    <div class="dialog">
+      <h2>Open a recording</h2>
+      <p class="muted" id="acmi-dir"></p>
+      <ul id="file-list"><li class="muted">Looking for recordings…</li></ul>
+      <div id="drop">Or drop a <code>.zip.acmi</code> / <code>.txt.acmi</code> file here
+        <input type="file" id="file-input" accept=".acmi">
+      </div>
+      <p id="load-status" class="muted"></p>
+      <button id="btn-close-loader" class="secondary">Cancel</button>
+    </div>
+  </div>
+
+  <div id="settings" class="overlay hidden">
+    <div class="dialog">
+      <h2>Terrain</h2>
+      <p>Without a token the viewer uses Esri's public elevation and satellite imagery (no account needed).
+        Optionally, for Cesium World Terrain and Bing imagery, create a free account at <b>ion.cesium.com</b>,
+        copy your default access token, and paste it here. It is stored only in this browser.</p>
+      <input type="text" id="ion-token" placeholder="Cesium ion access token" spellcheck="false">
+      <div class="row">
+        <button id="btn-save-token">Save and reload</button>
+        <button id="btn-clear-token" class="secondary">Remove token</button>
+        <button id="btn-close-settings" class="secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

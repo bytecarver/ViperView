@@ -1,0 +1,6 @@
+# Python
+__pycache__/
+*.pyc
+
+# Raw model downloads kept locally for re-processing (re-downloadable)
+models/originals/
